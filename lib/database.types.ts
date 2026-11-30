@@ -1424,6 +1424,9 @@ export type Database = {
       support_messages: {
         Row: {
           author_user_id: string
+          author_username: string | null
+          author_display_name: string | null
+          author_role: string | null
           body: string
           created_at: string
           id: string
@@ -1432,6 +1435,9 @@ export type Database = {
         }
         Insert: {
           author_user_id: string
+          author_username?: string | null
+          author_display_name?: string | null
+          author_role?: string | null
           body: string
           created_at?: string
           id?: string
@@ -1440,6 +1446,9 @@ export type Database = {
         }
         Update: {
           author_user_id?: string
+          author_username?: string | null
+          author_display_name?: string | null
+          author_role?: string | null
           body?: string
           created_at?: string
           id?: string
@@ -1475,6 +1484,8 @@ export type Database = {
           id: string
           internal_notes: string | null
           opened_by_user_id: string
+          opened_by_username: string | null
+          opened_by_display_name: string | null
           priority: string
           status: string
           subject: string
@@ -1492,6 +1503,8 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           opened_by_user_id: string
+          opened_by_username?: string | null
+          opened_by_display_name?: string | null
           priority?: string
           status?: string
           subject: string
@@ -1509,6 +1522,8 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           opened_by_user_id?: string
+          opened_by_username?: string | null
+          opened_by_display_name?: string | null
           priority?: string
           status?: string
           subject?: string

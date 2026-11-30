@@ -1,18 +1,19 @@
-import { BellRing, CalendarClock, CheckCircle2, Megaphone, Swords, Target } from "lucide-react";
+import { BellRing, CalendarClock, CheckCircle2, LifeBuoy, Megaphone, Swords, Target } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { MarkAllNotificationsRead, NotificationActions } from "./notification-actions";
 
 function fallbackUrl(type:string){
   if(type==="campaign")return "/portal/campaigns";
   if(type.startsWith("battle_"))return "/portal/battles";
-  if(type==="support_ticket")return "/portal/support";
+  if(type==="support_ticket"||type==="support_reply")return "/portal/support";
   if(type==="event")return "/portal/community";
   return "/portal/announcements";
 }
 
 function typeLabel(type:string){
   if(type==="campaign")return "Campaign";
-  if(type==="support_ticket")return "Support ticket";
+  if(type==="support_ticket")return "New support ticket";
+  if(type==="support_reply")return "Support reply";
   if(type==="battle_changed")return "Battle changed";
   if(type==="battle_unconfirmed")return "Battle alert";
   if(type==="event")return "Event";
@@ -23,6 +24,7 @@ function typeLabel(type:string){
 
 function NoticeIcon({type}:{type:string}){
   if(type==="campaign")return <Target size={22}/>;
+  if(type==="support_ticket"||type==="support_reply")return <LifeBuoy size={22}/>;
   if(type.startsWith("battle_"))return <Swords size={22}/>;
   return <Megaphone size={22}/>;
 }
@@ -34,8 +36,7 @@ export default async function NotificationsPage(){
 
   const {data:notifications}=await supabase.from("notifications")
     .select("id,notification_type,title,body,action_url,read_at,created_at")
-    .order("created_at",{ascending:false})
-    .limit(200);
+    .order("created_at",{ascending:false}).limit(200);
 
   const rows=notifications||[];
   const unread=rows.filter(n=>!n.read_at).length;
@@ -45,7 +46,7 @@ export default async function NotificationsPage(){
       <div>
         <span className="section-kicker">Your LHS inbox</span>
         <h1>Notifications</h1>
-        <p>Battle reminders, announcements, and campaign updates sent to your LHS account appear here.</p>
+        <p>Support replies, new tickets, battle reminders, announcements, and campaign updates appear here.</p>
       </div>
       <div className="head-actions">
         <span className={unread?"chip accent":"chip"}><BellRing size={15}/>{unread} unread</span>
@@ -54,8 +55,8 @@ export default async function NotificationsPage(){
     </div>
 
     <section className="notification-summary panel">
+      <div><LifeBuoy size={20}/><span><strong>Support</strong><small>Creators get alerts when leadership replies. Admins and eligible managers get alerts about new tickets and creator replies.</small></span></div>
       <div><CalendarClock size={20}/><span><strong>Battle reminders</strong><small>Automatic notices are created the day before and about one hour before linked creator battles.</small></span></div>
-      <div><Megaphone size={20}/><span><strong>Announcements</strong><small>Network, team, and leadership notices follow the audience selected by the publisher.</small></span></div>
       <div><Target size={20}/><span><strong>Campaigns</strong><small>New campaign alerts follow network, team, or targeted campaign access.</small></span></div>
     </section>
 
@@ -79,7 +80,7 @@ export default async function NotificationsPage(){
     })}</div>
     :<section className="empty-feature notification-empty">
       <div className="empty-feature-icon"><BellRing size={30}/></div>
-      <div><span className="section-kicker">All clear</span><h2>No notifications yet</h2><p>New LHS announcements, campaigns, and battle reminders will appear here automatically.</p></div>
+      <div><span className="section-kicker">All clear</span><h2>No notifications yet</h2><p>New support replies, announcements, campaigns, and battle reminders will appear here automatically.</p></div>
     </section>}
   </>;
 }
