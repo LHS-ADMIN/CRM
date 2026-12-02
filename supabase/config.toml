@@ -14,3 +14,9 @@ verify_jwt = true
 verify_jwt = true
 [functions.import-metrics]
 verify_jwt = true
+
+# Separate owner-secret authentication in each candidate; deploy only after gates.
+[functions.unified-router-staging]
+verify_jwt = false
+[functions.unified-lhs-battle-import]
+verify_jwt = false
