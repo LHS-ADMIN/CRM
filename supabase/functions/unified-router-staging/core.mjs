@@ -49,6 +49,7 @@ export function checkIdentity(row,target,{isUpsert=false}={}) {
   if(!calendarDate(d.battle_date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time_et)||d.time_zone!=='America/New_York')throw Error('BAD_DATE_TIME');
   if(!/^[a-z0-9_.]{1,64}$/.test(d.creator_handle)||!/^[a-z0-9_.]{1,64}$/.test(d.opponent_handle))throw Error('BAD_CREATOR_OPPONENT');
   if(!['pending','confirmed'].includes(d.confirmation_state)|| !['string','number'].includes(typeof d.confirmation_raw))throw Error('BAD_CONFIRMATION');
+  if(row.source_domain==='LHS_BATTLE' && clean(d.opponent_network)!=='')throw Error('UNVERIFIED_LHS_OPPONENT_NETWORK');
   if(row.source_domain==='JT_BATTLE' && (d.confirmation_state!=='pending' || clean(d.confirmation_raw)!==''))throw Error('UNVERIFIED_JT_CONFIRMATION');
   if(d.confirmation_state==='confirmed'&&!/^(YES|CONFIRMED)$/i.test(clean(d.confirmation_raw)))throw Error('UNVERIFIED_CONFIRMATION');
   if(typeof d.diamond_average!=='string'||typeof d.power_up!=='string'||typeof d.opponent_network!=='string')throw Error('INVALID_PUBLIC_FIELDS');
