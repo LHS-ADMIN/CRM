@@ -11,8 +11,6 @@ type BattleCalendarItem = {
   opponentName: string | null;
   opponentAgency: string | null;
   diamondRange: string | null;
-  league: string;
-  lhsManager: string | null;
   updatedAt: string;
 };
 
@@ -69,11 +67,8 @@ function eventDescription(battle: BattleCalendarItem) {
   return [
     "LHS Creator Network Battle",
     "Creator: " + displayHandle(battle.creatorHandle),
-    "Manager: " + (battle.lhsManager || "—"),
     "Opponent: " + (battle.opponentName || "TBD"),
-    "Opponent Agency: " + (battle.opponentAgency || "—"),
-    "Diamond Range: " + (battle.diamondRange || "—"),
-    "League: " + battle.league,
+    "Diamond Average: " + (battle.diamondRange || "—"),
     "LHS listed time: " + battle.timeEst,
     "",
     "Open Battle Central in LHS Connect for the latest schedule.",

@@ -267,6 +267,63 @@ export type Database = {
         }
         Relationships: []
       }
+      unified_battles: {
+        Row: {
+          record_key: string
+          source_spreadsheet_id: string
+          source_feed_gid: number
+          source_ref: string
+          battle_date: string
+          time_et: string
+          time_zone: string
+          creator_handle: string
+          opponent_handle: string
+          opponent_network: string
+          diamond_average: string
+          power_up: string
+          confirmation_raw: string
+          confirmation_state: string
+          row_hash: string
+          synced_at: string
+        }
+        Insert: {
+          record_key: string
+          source_spreadsheet_id: string
+          source_feed_gid: number
+          source_ref: string
+          battle_date: string
+          time_et: string
+          time_zone?: string
+          creator_handle: string
+          opponent_handle: string
+          opponent_network?: string
+          diamond_average?: string
+          power_up?: string
+          confirmation_raw?: string
+          confirmation_state?: string
+          row_hash: string
+          synced_at?: string
+        }
+        Update: {
+          record_key?: string
+          source_spreadsheet_id?: string
+          source_feed_gid?: number
+          source_ref?: string
+          battle_date?: string
+          time_et?: string
+          time_zone?: string
+          creator_handle?: string
+          opponent_handle?: string
+          opponent_network?: string
+          diamond_average?: string
+          power_up?: string
+          confirmation_raw?: string
+          confirmation_state?: string
+          row_hash?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
       battles: {
         Row: {
           battle_date: string

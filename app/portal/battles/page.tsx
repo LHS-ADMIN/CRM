@@ -48,13 +48,40 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     activeRole=profile?.active_role||null;
   }
 
-  const {data:monthBattles}=await supabase.from("battles")
-    .select("id,creator_id,creator_handle,battle_date,time_est,time_sort,opponent_name,opponent_agency,diamond_range,league,lhs_manager,status,updated_at,synced_at,alert_reason,alert_at,source_confirm,alert_previous_opponent,alert_new_opponent,alert_previous_time,alert_new_time")
+  // Single authorized feed. The old A/B league table remains archival only.
+  const {data:unifiedRows,error:unifiedError}=await supabase.from("unified_battles")
+    .select("record_key,battle_date,time_et,creator_handle,opponent_handle,opponent_network,diamond_average,power_up,confirmation_raw,confirmation_state,synced_at")
     .gte("battle_date",ymd(month))
     .lt("battle_date",ymd(next))
     .order("battle_date")
-    .order("time_sort")
+    .order("time_et")
     .limit(1500);
+  if(unifiedError)throw new Error("The new LHS battle feed is temporarily unavailable");
+  const monthBattles=(unifiedRows||[]).map(row=>{
+    const [hour,minute]=row.time_et.split(":").map(Number);
+    return {
+      id:row.record_key,
+      creator_id:null as string|null,
+      creator_handle:"@"+row.creator_handle,
+      battle_date:row.battle_date,
+      time_est:`${hour%12||12}:${String(minute).padStart(2,"0")} ${hour>=12?"PM":"AM"} ET`,
+      time_sort:row.time_et+":00",
+      opponent_name:"@"+row.opponent_handle,
+      opponent_agency:row.opponent_network||null,
+      diamond_range:row.diamond_average||null,
+      lhs_manager:null as string|null,
+      status:row.confirmation_state==="confirmed"?"confirmed":"filled",
+      updated_at:row.synced_at,
+      synced_at:row.synced_at,
+      alert_reason:null as string|null,
+      alert_at:null as string|null,
+      alert_previous_opponent:null as string|null,
+      alert_new_opponent:null as string|null,
+      alert_previous_time:null as string|null,
+      alert_new_time:null as string|null,
+      source_confirm:row.confirmation_raw
+    };
+  });
 
   const isSoon=(b:{battle_date:string;time_sort:string|null})=>{
     if(!b.time_sort)return false;
@@ -102,7 +129,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     id:b.id,creatorHandle:b.creator_handle,battleDate:b.battle_date,
     timeEst:b.time_est,timeSort:b.time_sort,opponentName:b.opponent_name,
     opponentAgency:b.opponent_agency,diamondRange:b.diamond_range,
-    league:b.league,lhsManager:b.lhs_manager,updatedAt:b.updated_at
+    updatedAt:b.updated_at
   }}/>;
   return <div className={"battles-page"+(selectedDay?" has-selected-day":"")}>
     <div className="page-head">
@@ -114,15 +141,14 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
       </div>
       <div className="head-actions">
         {isArchived&&<span className="chip archive-chip"><Archive size={15}/> Archived month</span>}
-        <span className="chip accent"><Clock3 size={15}/> EST only</span>
+        <span className="chip accent"><Clock3 size={15}/> Eastern Time (ET)</span>
         <span className="chip"><Swords size={15}/> {monthBattles?.length||0} this month</span>
         {lastSynced&&<span className="chip battle-sync-timestamp" title="Google Sheets are checked automatically every five minutes"><Clock3 size={15}/> Last synced: {new Date(lastSynced).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} ET</span>}
       </div>
     </div>
 
     <div className="battle-source-links">
-      <a href="https://docs.google.com/spreadsheets/d/1aeRaVKJgQLcCQx3ZXogcnsfCrgBguFZTpVe-TUtJv3w/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer" className="btn">Open A League Google Sheet ↗</a>
-      <a href="https://docs.google.com/spreadsheets/d/1MAvE8MazgSx83Dv1VYa8x_KVGRUDSZzTti922Ypx_F0/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer" className="btn">Open B League Google Sheet ↗</a>
+      <a href="https://docs.google.com/spreadsheets/d/1UFy-feoxpZAK3tb2cX2OmDS3iBXBD_nRn31iZX70Pqw/edit" target="_blank" rel="noopener noreferrer" className="btn">Open LHS Battle Sheet ↗</a>
     </div>
     <section className="battle-alert-summary panel" aria-label="Battle status summary">
       <span><strong>{categoryCounts.open}</strong> Open</span>
@@ -138,7 +164,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
       <h2 id="battle-alerts-heading">Battle alerts ({alertBattles.length})</h2>
       {alertBattles.length?<div className="battle-alert-items">{alertBattles.map(b=><article className="battle-alert-item" key={b.id}>
         <div className="battle-alert-head"><strong>{b.creator_handle||"LHS Creator"}</strong><span className="battle-status alert">Alert</span></div>
-        <div className="battle-alert-sub">{prettyDate(b.battle_date)} · {b.time_est} · {b.league} League</div>
+        <div className="battle-alert-sub">{prettyDate(b.battle_date)} · {b.time_est}</div>
         <p className="battle-alert-reason">{b.alert_reason||"Not marked confirmed within 48 hours of battle time."}</p>
         {(b.alert_previous_opponent||b.alert_new_opponent)&&<p><strong>Opponent:</strong> {b.alert_previous_opponent||"Unknown"} → {b.alert_new_opponent||b.opponent_name||"Unassigned"}</p>}
         {(b.alert_previous_time||b.alert_new_time)&&<p><strong>Time:</strong> {b.alert_previous_time||"Unknown"} → {b.alert_new_time||b.time_est}</p>}
@@ -176,7 +202,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
           </div>
           <div className="calendar-events">
             {rows.slice(0,3).map(b=><div className={"battle-event status-"+b.status+(statusOf(b)==="Alert"?" has-alert":"")} key={b.id} title={`${b.creator_handle||"LHS"} vs ${b.opponent_name||"TBD"}`}>
-              <strong>{b.time_est.replace(" EST","")}</strong>
+              <strong>{b.time_est.replace(" ET","")}</strong>
               <span>{b.creator_handle||"LHS Creator"}</span>
               <small>vs {b.opponent_name||"TBD"}</small><em className={"battle-status "+statusOf(b).toLowerCase()}>{statusOf(b)}</em>
             </div>)}
@@ -215,29 +241,23 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
           {statusOf(b)==="Alert"&&<p className="battle-alert-reason">{b.alert_reason||"Not marked confirmed within 48 hours of battle time."}</p>}
           <div className="mobile-day-battle-names"><strong>{b.creator_handle||"LHS Creator"}</strong><span>vs.</span><strong>{b.opponent_name||"Opponent not assigned"}</strong></div>
           <div className="mobile-day-battle-meta">
-            <span>{b.league} League</span>
-            {b.lhs_manager&&<span>Manager: {b.lhs_manager}</span>}
-            {b.opponent_agency&&<span>Agency: {b.opponent_agency}</span>}
-            {b.diamond_range&&<span>Diamonds: {b.diamond_range}</span>}
+            {b.diamond_range&&<span>Diamond average: {b.diamond_range}</span>}
           </div>
           {canSyncBattle(b)&&<div className="mobile-day-battle-calendar">{calendarActions(b,true)}</div>}
         </article>):<p className="mobile-day-empty">No battles are scheduled for this day.</p>}
       </div>}
       <div className="table-wrap">
         <table className="table battle-table">
-          <thead><tr><th>Date</th><th>Time</th><th>LHS Creator</th><th>Manager</th><th>Opponent</th><th>Opponent Agency</th><th>Diamond Range</th><th>League</th><th>Status</th><th>Calendar</th></tr></thead>
+          <thead><tr><th>Date</th><th>Time</th><th>LHS Creator</th><th>Opponent</th><th>Diamond Average</th><th>Status</th><th>Calendar</th></tr></thead>
           <tbody>{detailRows.length?detailRows.map(b=><tr key={b.id}>
             <td>{new Date(b.battle_date+"T12:00:00").toLocaleDateString()}</td>
             <td><strong>{b.time_est}</strong></td>
             <td>{b.creator_handle||"—"}</td>
-            <td>{b.lhs_manager||"—"}</td>
             <td>{b.opponent_name||"—"}</td>
-            <td>{b.opponent_agency||"—"}</td>
             <td>{b.diamond_range||"—"}</td>
-            <td><span className="chip accent">{b.league}</span></td>
             <td><span className={"battle-status "+statusOf(b).toLowerCase()} title={b.alert_reason||undefined}>{statusOf(b)}</span></td>
             <td>{canSyncBattle(b)?calendarActions(b):<span className="calendar-sync-unavailable">A valid time is required</span>}</td>
-          </tr>):<tr><td colSpan={10}><div className="empty-state compact">No battles are scheduled for this date.</div></td></tr>}</tbody>
+          </tr>):<tr><td colSpan={7}><div className="empty-state compact">No battles are scheduled for this date.</div></td></tr>}</tbody>
         </table>
       </div>
     </section>
