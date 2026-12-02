@@ -28,3 +28,8 @@ test('JT Connected_Status never authorizes confirmed battle status',async()=>{
   await assert.rejects(()=>validateEnvelope(req('G4_HUB','upsert_by_key',[r]),'G4_HUB',ref),/UNVERIFIED_JT_CONFIRMATION/);
  }
 });
+
+test('LHS creator network cannot be mislabeled opponent network',async()=>{
+ const r=await row();r.data.opponent_network='not-opponent-network';r.row_hash=await sha256({record_key:r.record_key,target_system:r.target_system,source_domain:r.source_domain,data:r.data});
+ await assert.rejects(()=>validateEnvelope(req('G4_HUB','upsert_by_key',[r]),'G4_HUB',ref),/UNVERIFIED_LHS_OPPONENT_NETWORK/);
+});
