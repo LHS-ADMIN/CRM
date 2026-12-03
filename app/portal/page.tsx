@@ -7,16 +7,29 @@ export default async function Dashboard(){
   const {data:{user}}=await supabase.auth.getUser();
   if(!user)return null;
   const now=new Date();
-  const today=now.toISOString().slice(0,10);
-  const in30=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+  // Battle dates are stored in Eastern Time; UTC dates can differ after 7 PM ET.
+  const easternParts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+  const easternPart=(type:string)=>easternParts.find(p=>p.type===type)?.value||"";
+  const today=`${easternPart("year")}-${easternPart("month")}-${easternPart("day")}`;
+  const easternDatePlus=(days:number)=>{
+    const date=new Date(today+"T12:00:00Z");
+    date.setUTCDate(date.getUTCDate()+days);
+    return date.toISOString().slice(0,10);
+  };
+  const tomorrow=easternDatePlus(1);
+  const in30=easternDatePlus(30);
+  const easternBattleTime=(value:string)=>{
+    const [hour,minute]=value.split(":").map(Number);
+    return `${hour%12||12}:${String(minute).padStart(2,"0")} ${hour>=12?"PM":"AM"} ET`;
+  };
   const isoNow=now.toISOString();
 
   const [{count:creators},{count:battles},{count:campaigns},{count:announcementCount},{data:upcoming},{data:campaignList},{data:announcements},{data:profile}]=await Promise.all([
     supabase.from("creators").select("*",{count:"exact",head:true}).eq("active",true),
-    supabase.from("battles").select("*",{count:"exact",head:true}).gte("battle_date",today).lte("battle_date",in30),
+    supabase.from("unified_battles").select("*",{count:"exact",head:true}).gte("battle_date",today).lte("battle_date",in30),
     supabase.from("campaigns").select("*",{count:"exact",head:true}).eq("active",true).lte("start_at",isoNow).gte("end_at",isoNow),
     supabase.from("announcements").select("*",{count:"exact",head:true}),
-    supabase.from("battles").select("id,creator_handle,battle_date,time_est,opponent_name,league").gte("battle_date",today).order("battle_date").order("time_sort").limit(5),
+    supabase.from("unified_battles").select("record_key,creator_handle,battle_date,time_et,opponent_handle,confirmation_state").gte("battle_date",today).lte("battle_date",tomorrow).order("battle_date").order("time_et").limit(50),
     supabase.from("campaigns").select("id,title,start_at,end_at,status,audience_type").eq("active",true).order("start_at",{ascending:true}).limit(4),
     supabase.from("announcements").select("id,title,body,starts_at,audience_type").order("starts_at",{ascending:false}).limit(4),
     supabase.from("profiles").select("display_name,active_role").eq("id",user.id).single()
@@ -54,7 +67,7 @@ export default async function Dashboard(){
     </section>
 
     <section className="dashboard-grid">
-      <article className="panel span-7 dashboard-panel branded-panel-cyan"><div className="panel-head"><div><span className="section-kicker">Battle Central</span><h2>Upcoming matchups</h2></div><Link href="/portal/battles" className="text-link">Full calendar <ArrowRight size={16}/></Link></div><div className="battle-list">{(upcoming||[]).length?(upcoming||[]).map(b=><div className="battle-row" key={b.id}><div className="date-tile"><strong>{new Date(b.battle_date+"T12:00:00").toLocaleDateString("en-US",{day:"2-digit"})}</strong><span>{new Date(b.battle_date+"T12:00:00").toLocaleDateString("en-US",{month:"short"})}</span></div><div className="battle-main"><strong>{b.creator_handle||"LHS Creator"}</strong><span>vs. {b.opponent_name||"Opponent TBD"}</span></div><div className="battle-time"><strong>{b.time_est}</strong><span className="chip">{b.league} League</span></div></div>):<div className="empty-state compact">No upcoming battles in the next window.</div>}</div></article>
+      <article className="panel span-7 dashboard-panel branded-panel-cyan"><div className="panel-head"><div><span className="section-kicker">Battle Central</span><h2>Today &amp; tomorrow's battles</h2></div><Link href="/portal/battles" className="text-link">Full calendar <ArrowRight size={16}/></Link></div><div className="battle-list">{(upcoming||[]).length?(upcoming||[]).map(b=><div className="battle-row" key={b.record_key}><div className="date-tile"><strong>{new Date(b.battle_date+"T12:00:00").toLocaleDateString("en-US",{day:"2-digit"})}</strong><span>{new Date(b.battle_date+"T12:00:00").toLocaleDateString("en-US",{month:"short"})}</span></div><div className="battle-main"><strong>{b.creator_handle||"LHS Creator"}</strong><span>vs. {b.opponent_handle||"Opponent TBD"}</span></div><div className="battle-time"><strong>{easternBattleTime(b.time_et)}</strong><span className="chip">{b.confirmation_state==="confirmed"?"Confirmed":"Filled"}</span></div></div>):<div className="empty-state compact">No filled battles scheduled for today or tomorrow.</div>}</div></article>
 
       <article className="panel span-5 dashboard-panel branded-panel-magenta"><div className="panel-head"><div><span className="section-kicker">Communications</span><h2>Latest announcements</h2></div><Link href="/portal/announcements" className="text-link">All updates <ArrowRight size={16}/></Link></div><div className="announcement-stack">{(announcements||[]).length?(announcements||[]).map(a=><div className="announcement-item" key={a.id}><div className="announcement-dot"/><div><div className="split-line"><strong>{a.title}</strong><span>{a.audience_type}</span></div><p>{a.body}</p><small>{new Date(a.starts_at).toLocaleDateString()}</small></div></div>):<div className="dashboard-empty"><div className="dashboard-empty-icon"><Sparkles size={22}/></div><div><strong>No announcements yet</strong><span>Leadership updates will appear here.</span></div><Link href="/portal/announcements">Open announcements <ArrowRight size={15}/></Link></div>}</div></article>
 
