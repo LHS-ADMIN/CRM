@@ -21,6 +21,12 @@ function ym(d:Date){return d.toISOString().slice(0,7)}
 function prettyDate(key:string){
   return new Date(key+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});
 }
+function formatEasternTime(value?:string|null){
+  if(!value)return null;
+  const [hour,minute]=value.trim().split(":").map(Number);
+  if(!Number.isFinite(hour)||!Number.isFinite(minute))return value;
+  return `${hour%12||12}:${String(minute).padStart(2,"0")} ${hour>=12?"PM":"AM"} ET`;
+}
 
 export default async function BattlesPage({searchParams}:{searchParams:Promise<{month?:string;day?:string}>}){
   const params=await searchParams;
@@ -57,7 +63,20 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     .order("time_et")
     .limit(1500);
   if(unifiedError)throw new Error("The new LHS battle feed is temporarily unavailable");
+  // Change events are captured by the native unified feed audit, not the retired battles table.
+  const {data:changeRows,error:changeError}=await supabase.from("unified_battle_change_events")
+    .select("record_key,battle_date,previous_time_et,current_time_et,previous_opponent_handle,current_opponent_handle,note,changed_at")
+    .gte("battle_date",ymd(month))
+    .lt("battle_date",ymd(next))
+    .order("changed_at",{ascending:false})
+    .limit(500);
+  if(changeError)throw new Error("The LHS battle change history is temporarily unavailable");
+  const mostRecentChange=new Map<string,NonNullable<typeof changeRows>[number]>();
+  for(const event of changeRows||[]){
+    if(!mostRecentChange.has(event.record_key))mostRecentChange.set(event.record_key,event);
+  }
   const monthBattles=(unifiedRows||[]).map(row=>{
+    const change=mostRecentChange.get(row.record_key);
     const [hour,minute]=row.time_et.split(":").map(Number);
     return {
       id:row.record_key,
@@ -73,12 +92,12 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
       status:row.confirmation_state==="confirmed"?"confirmed":"filled",
       updated_at:row.synced_at,
       synced_at:row.synced_at,
-      alert_reason:null as string|null,
-      alert_at:null as string|null,
-      alert_previous_opponent:null as string|null,
-      alert_new_opponent:null as string|null,
-      alert_previous_time:null as string|null,
-      alert_new_time:null as string|null,
+      alert_reason:change?.note||null,
+      alert_at:change?.changed_at||null,
+      alert_previous_opponent:change?.previous_opponent_handle||null,
+      alert_new_opponent:change?.current_opponent_handle||null,
+      alert_previous_time:formatEasternTime(change?.previous_time_et),
+      alert_new_time:formatEasternTime(change?.current_time_et),
       source_confirm:row.confirmation_raw
     };
   });
@@ -95,7 +114,8 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     return battleAt>now&&battleAt<=now+48*3600*1000;
   };
   const statusOf=(b:NonNullable<typeof monthBattles>[number])=>{
-    if(b.status==="filled"&&(b.alert_reason||(activeRole==="manager"&&isSoon(b))))return "Alert";
+    if(b.alert_reason)return "Alert";
+    if(b.status==="filled"&&activeRole==="manager"&&isSoon(b))return "Alert";
     return b.status==="open"?"Open":b.status==="filled"?"Filled":b.status==="confirmed"?"Confirmed":b.status;
   };
   const categoryCounts={open:0,filled:0,confirmed:0,alerts:0};
