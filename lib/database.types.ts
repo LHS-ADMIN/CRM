@@ -267,6 +267,56 @@ export type Database = {
         }
         Relationships: []
       }
+      unified_battle_change_events: {
+        Row: {
+          id: string
+          record_key: string
+          battle_date: string
+          creator_handle: string
+          previous_time_et: string | null
+          current_time_et: string | null
+          previous_opponent_handle: string | null
+          current_opponent_handle: string | null
+          note: string
+          source_kind: string
+          changed_at: string
+        }
+        Insert: {
+          id?: string
+          record_key: string
+          battle_date: string
+          creator_handle: string
+          previous_time_et?: string | null
+          current_time_et?: string | null
+          previous_opponent_handle?: string | null
+          current_opponent_handle?: string | null
+          note: string
+          source_kind?: string
+          changed_at?: string
+        }
+        Update: {
+          id?: string
+          record_key?: string
+          battle_date?: string
+          creator_handle?: string
+          previous_time_et?: string | null
+          current_time_et?: string | null
+          previous_opponent_handle?: string | null
+          current_opponent_handle?: string | null
+          note?: string
+          source_kind?: string
+          changed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unified_battle_change_events_record_key_fkey"
+            columns: ["record_key"]
+            isOneToOne: false
+            referencedRelation: "unified_battles"
+            referencedColumns: ["record_key"]
+          },
+        ]
+      }
       unified_battles: {
         Row: {
           record_key: string
