@@ -1,11 +1,13 @@
 "use client";
 import { FormEvent,useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays,FileUp,Plus,CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { InlineAttachmentViewer } from "@/components/attachment-display";
 export type CommunityEvent={id:string;title:string;details:string;event_type:string;starts_at:string;ends_at:string|null;team_id:string|null;file_path:string|null;file_name:string|null;file_type?:string|null;require_ack:boolean};
-export function CommunityEventBoard({events,userId,activeRole,teams,initialGoing}:{events:CommunityEvent[];userId:string;activeRole:string;teams:string[];initialGoing:string[]}){
+export type CommunityCampaign={id:string;title:string;start_at:string;end_at:string;status:string};
+export function CommunityEventBoard({events,campaigns,loadError,userId,activeRole,teams,initialGoing}:{events:CommunityEvent[];campaigns:CommunityCampaign[];loadError:boolean;userId:string;activeRole:string;teams:string[];initialGoing:string[]}){
  const router=useRouter();const[showForm,setShowForm]=useState(false);
  const[busy,setBusy]=useState(false);const[message,setMessage]=useState("");
  const[viewFile,setViewFile]=useState<{url:string;name:string;mime:string|null}|null>(null);
@@ -48,8 +50,9 @@ export function CommunityEventBoard({events,userId,activeRole,teams,initialGoing
   setViewFile({url:data.signedUrl,name,mime});
  }
  return <section className="event-board" aria-label="Upcoming events">
-  <div className="event-board-header"><div><span className="section-kicker">LHS Calendar</span><h2>Upcoming events</h2><p>Trainings, meetings and campaigns. Past events are automatically hidden.</p></div>{canCreate&&<button type="button" className="btn primary" onClick={()=>setShowForm(v=>!v)}><Plus size={16}/> {showForm?"Close":"Add upcoming event"}</button>}</div>
+  <div className="event-board-header"><div><span className="section-kicker">LHS Calendar</span><h2>Upcoming events</h2><p>Trainings, meetings and active campaigns. Past events and completed campaigns are hidden.</p></div>{canCreate&&<button type="button" className="btn primary" onClick={()=>setShowForm(v=>!v)}><Plus size={16}/> {showForm?"Close":"Add upcoming event"}</button>}</div>
   {message&&<p role="status" className="error">{message}</p>}
+  {loadError&&<p role="alert" className="error">Some upcoming events could not be loaded. Please refresh the page.</p>}
   {showForm&&canCreate&&<form className="panel card-pad event-create-form" onSubmit={createEvent}>
    <div className="form-grid">
     <div className="field"><label>Event title<input className="input" name="title" minLength={3} maxLength={160} required/></label></div>
@@ -62,7 +65,19 @@ export function CommunityEventBoard({events,userId,activeRole,teams,initialGoing
    {activeRole==="admin"&&<label><input type="checkbox" name="require_ack" defaultChecked/> Require a one-time acknowledgment on next login</label>}
    <button className="btn primary" disabled={busy}>{busy?"Saving…":"Publish event"}</button>
   </form>}
-  <div className="event-grid">{events.length?events.map(event=><article className="event-card" key={event.id}>
+  <div className="event-grid">
+   {campaigns.map(campaign=><article className="event-card" key={"campaign-"+campaign.id}>
+    <span className="chip accent"><CalendarDays size={15}/> Campaign · {new Date(campaign.start_at).getTime()>Date.now()?"Upcoming":"Active"}</span>
+    <h3>{campaign.title}</h3>
+    <p><strong>{new Date(campaign.start_at).getTime()>Date.now()?"Starts":"Ends"}:</strong>{" "}
+      <time dateTime={new Date(campaign.start_at).getTime()>Date.now()?campaign.start_at:campaign.end_at}>
+        {new Date(new Date(campaign.start_at).getTime()>Date.now()?campaign.start_at:campaign.end_at)
+          .toLocaleString("en-US",{timeZone:"America/New_York",dateStyle:"long",timeStyle:"short"})} ET
+      </time>
+    </p>
+    <div className="event-actions"><Link className="btn primary" href={"/portal/campaigns#campaign-"+campaign.id}>View campaign</Link></div>
+   </article>)}
+   {events.map(event=><article className="event-card" key={"event-"+event.id}>
    <span className="chip accent"><CalendarDays size={15}/> {event.event_type}</span>
    <h3>{event.title}</h3>
    <time dateTime={event.starts_at}>{new Date(event.starts_at).toLocaleString("en-US",{timeZone:"America/New_York",dateStyle:"full",timeStyle:"short"})} ET</time>
@@ -71,7 +86,8 @@ export function CommunityEventBoard({events,userId,activeRole,teams,initialGoing
     <button type="button" className={attending[event.id]?"btn gold":"btn primary"} onClick={()=>rsvp(event.id)} disabled={Boolean(attending[event.id])}>{attending[event.id]?<><CheckCircle2 size={16}/> Attendance confirmed</>:"Confirm attendance"}</button>
     {event.file_path&&<button type="button" className="btn" onClick={()=>openFile(event.file_path!,event.file_name||"Attachment",(event as CommunityEvent&{file_type?:string|null}).file_type||null)}>View {event.file_name||"attachment"}</button>}
    </div>
-  </article>):<div className="panel card-pad"><p>No upcoming events have been published.</p></div>}</div>
+  </article>)}
+   {!campaigns.length&&!events.length&&!loadError&&<div className="panel card-pad"><p>No upcoming events or active campaigns are scheduled.</p></div>}</div>
   {viewFile&&<InlineAttachmentViewer url={viewFile.url} name={viewFile.name} mime={viewFile.mime} onClose={()=>setViewFile(null)}/>}
  </section>;
 }
