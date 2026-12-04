@@ -16,13 +16,14 @@ export default async function CampaignsPage(){
   const {data:attachments}=data?.length?await supabase.from("attachments").select("id,parent_id,file_name,mime_type,file_size").eq("parent_type","campaign").in("parent_id",data.map(c=>c.id)):{data:[]};
   const now=Date.now();
   return <>
-    <div className="page-head"><div><span className="section-kicker">Campaign Manager</span><h1>Campaign hub</h1><p>Creators have read-only campaign visibility. Managers and Admins work within the permissions assigned to their teams.</p></div><div className="head-actions"><CampaignCreatePanel userId={user.id} activeRole={profile?.active_role||"creator"} teams={teams||[]}/></div></div>
+    <div className="page-head"><div><span className="section-kicker">Campaign Manager</span><h1>Campaign hub</h1></div><div className="head-actions"><CampaignCreatePanel userId={user.id} activeRole={profile?.active_role||"creator"} teams={teams||[]}/></div></div>
     <div className="campaign-grid">{(data||[]).length?(data||[]).map((c:any)=>{
       const start=new Date(c.start_at),end=new Date(c.end_at);
-      const active=now>=start.valueOf()&&now<=end.valueOf();
+      const displayStatus=c.status==="archived"?"Archived":c.status==="draft"?"Draft":c.status==="completed"?"Completed":end.valueOf()<=now?"Completed":start.valueOf()>now?"Scheduled":"Active";
+       const active=displayStatus==="Active";
       const pct=Math.max(0,Math.min(100,Math.round(((now-start.valueOf())/Math.max(1,end.valueOf()-start.valueOf()))*100)));
       return <article className="campaign-card" key={c.id}>
-        <div className="campaign-card-top"><span className={active?"status-badge success":"status-badge"}>{active?"Active":c.status}</span><span className="chip accent"><Target size={13}/>{c.audience_type}</span></div>
+        <div className="campaign-card-top"><span className={active?"status-badge success":"status-badge"}>{displayStatus}</span><span className="chip accent"><Target size={13}/>{c.audience_type}</span></div>
         <h2>{c.title}</h2><ExpandableRichPost text={c.description||"No campaign description has been added yet."} maxLength={420}/>
         <div className="campaign-meta"><span><CalendarRange size={15}/>{start.toLocaleDateString()} – {end.toLocaleDateString()}</span><span><Trophy size={15}/>{c.metric||"Campaign metric"}</span></div>
         <div className="progress large"><span style={{width:`${pct}%`}}/></div><div className="progress-label"><span>Timeline progress</span><strong>{pct}%</strong></div>

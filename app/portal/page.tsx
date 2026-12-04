@@ -36,6 +36,7 @@ export default async function Dashboard(){
   ]);
 
   const firstName=(profile?.display_name||"LHS").split(/\s+/)[0];
+   const canViewCreatorScope=profile?.active_role==="admin"||profile?.active_role==="manager";
 
   return <>
     <section className="hero-panel brand-dashboard-hero social-template-hero">
@@ -59,11 +60,11 @@ export default async function Dashboard(){
 
     <div className="brand-manifesto"><span>CONNECT</span><i/> <span>CREATE</span><i/> <span>COMPETE</span><i/> <span>GROW</span></div>
 
-    <section className="kpi-grid branded-kpis">
-      <article className="kpi-card tone-cyan"><div className="kpi-icon"><UsersRound size={21}/></div><div><span>Creators in scope</span><strong>{creators??0}</strong><small>Based on your active role</small></div></article>
-      <article className="kpi-card tone-magenta"><div className="kpi-icon"><Radio size={21}/></div><div><span>Next 30-day battles</span><strong>{battles??0}</strong><small>Read-only battle calendar</small></div></article>
-      <article className="kpi-card tone-gold"><div className="kpi-icon"><Trophy size={21}/></div><div><span>Active campaigns</span><strong>{campaigns??0}</strong><small>Current campaign visibility</small></div></article>
-      <article className="kpi-card tone-blue"><div className="kpi-icon"><BellRing size={21}/></div><div><span>Network updates</span><strong>{announcementCount??0}</strong><small>Announcements visible to you</small></div></article>
+    <section className={"kpi-grid branded-kpis"+(canViewCreatorScope?"":" three")}>
+       {canViewCreatorScope&&<article className="kpi-card tone-cyan"><div className="kpi-icon"><UsersRound size={21}/></div><div><span>Creators in scope</span><strong>{creators??0}</strong></div></article>}
+      <article className="kpi-card tone-magenta"><div className="kpi-icon"><Radio size={21}/></div><div><span>Next 30-day battles</span><strong>{battles??0}</strong></div></article>
+      <article className="kpi-card tone-gold"><div className="kpi-icon"><Trophy size={21}/></div><div><span>Active campaigns</span><strong>{campaigns??0}</strong></div></article>
+      <article className="kpi-card tone-blue"><div className="kpi-icon"><BellRing size={21}/></div><div><span>Network updates</span><strong>{announcementCount??0}</strong></div></article>
     </section>
 
     <section className="dashboard-grid">
