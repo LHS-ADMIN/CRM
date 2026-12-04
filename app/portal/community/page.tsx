@@ -23,11 +23,11 @@ export default async function CommunityPage(){
   // Community events and campaigns are separate sources. Include visible ongoing and
   // scheduled campaigns without duplicating them in community_events or adding fake RSVPs.
   const [{data:upcomingEvents,error:eventsError},{data:activeCampaigns,error:campaignsError},{data:ownRsvps}]=await Promise.all([
-    supabase.from("community_events").select("*").gte("starts_at",nowISOString).order("starts_at").limit(30),
+    (supabase as any).from("community_events").select("*").gte("starts_at",nowISOString).order("starts_at").limit(30),
     supabase.from("campaigns").select("id,title,start_at,end_at,status")
       .eq("active",true).in("status",["active","scheduled"])
       .gte("end_at",nowISOString).order("end_at",{ascending:true}).limit(30),
-    supabase.from("event_rsvps").select("event_id").eq("user_id",user.id).eq("status","going")
+    (supabase as any).from("event_rsvps").select("event_id").eq("user_id",user.id).eq("status","going")
   ]);
   // Never silently claim that nothing is scheduled when a source could not load.
   const calendarError=Boolean(eventsError||campaignsError);
