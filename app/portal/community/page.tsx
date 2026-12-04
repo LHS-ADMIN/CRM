@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { CommunityReplyForm } from "@/components/community-reply-form";
 import { CommunityComposerShell } from "@/components/community-composer-shell";
 import { CommunityModeration } from "@/components/community-moderation";
-import { CommunityEventBoard, type CommunityEvent } from "@/components/community-event-board";
+import { CommunityEventBoard, type CommunityEvent, type CommunityCampaign } from "@/components/community-event-board";
 import { RichPost } from "@/components/rich-post";
 import { ExpandableRichPost } from "@/components/expandable-rich-post";
 
@@ -19,8 +19,18 @@ export default async function CommunityPage(){
     supabase.from("team_memberships").select("team_id").eq("user_id",user.id).eq("active",true),
     supabase.from("creator_directory").select("*",{count:"exact",head:true}).eq("active",true)
   ]);
-  const {data:upcomingEvents}=await (supabase as any).from("community_events").select("*").gte("starts_at",new Date().toISOString()).order("starts_at").limit(30);
-  const {data:ownRsvps}=await (supabase as any).from("event_rsvps").select("event_id").eq("user_id",user.id).eq("status","going");
+  const nowISOString=new Date().toISOString();
+  // Community events and campaigns are separate sources. Include visible ongoing and
+  // scheduled campaigns without duplicating them in community_events or adding fake RSVPs.
+  const [{data:upcomingEvents,error:eventsError},{data:activeCampaigns,error:campaignsError},{data:ownRsvps}]=await Promise.all([
+    supabase.from("community_events").select("*").gte("starts_at",nowISOString).order("starts_at").limit(30),
+    supabase.from("campaigns").select("id,title,start_at,end_at,status")
+      .eq("active",true).in("status",["active","scheduled"])
+      .gte("end_at",nowISOString).order("end_at",{ascending:true}).limit(30),
+    supabase.from("event_rsvps").select("event_id").eq("user_id",user.id).eq("status","going")
+  ]);
+  // Never silently claim that nothing is scheduled when a source could not load.
+  const calendarError=Boolean(eventsError||campaignsError);
   const managedTeams=new Set((memberships||[]).map(m=>m.team_id));
   const admin=profile?.active_role==="admin";
   const canModerateTeam=(p:{channel_type:string;team_id:string|null})=>profile?.active_role==="manager"&&p.channel_type==="team"&&p.team_id!==null&&managedTeams.has(p.team_id);
@@ -59,7 +69,7 @@ export default async function CommunityPage(){
       </form>
     </section>
 
-    <CommunityEventBoard events={(upcomingEvents||[]) as CommunityEvent[]} userId={user.id} activeRole={profile?.active_role||"creator"} teams={(memberships||[]).map(m=>m.team_id)} initialGoing={(ownRsvps||[]).map((r:{event_id:string})=>r.event_id)}/>
+    <CommunityEventBoard events={(upcomingEvents||[]) as CommunityEvent[]} campaigns={(activeCampaigns||[]) as CommunityCampaign[]} loadError={calendarError} userId={user.id} activeRole={profile?.active_role||"creator"} teams={(memberships||[]).map(m=>m.team_id)} initialGoing={(ownRsvps||[]).map((r:{event_id:string})=>r.event_id)}/>
     <CommunityComposerShell/><div className="community-layout">
       <section className="feed">{(posts||[]).length?(posts||[]).map(p=>{const author=names.get(p.author_user_id);const creatorId=socialByUser.get(p.author_user_id);return <article className="post-card" key={p.id}>
         <div className="post-head">{creatorId?<Link href={"/portal/community/creators/"+creatorId} className="post-profile-link"><span className="avatar-fallback">{author?.avatar_url?<img src={author.avatar_url} alt=""/>:(author?.display_name||"L")[0].toUpperCase()}</span><div className="post-author-meta"><strong>{author?.display_name||"LHS Member"}</strong><time dateTime={p.created_at}>{new Date(p.created_at).toLocaleString()}</time></div></Link>:<><span className="avatar-fallback">{author?.avatar_url?<img src={author.avatar_url} alt=""/>:(author?.display_name||"L")[0].toUpperCase()}</span><div className="post-author-meta"><strong>{author?.display_name||"LHS Member"}</strong><time dateTime={p.created_at}>{new Date(p.created_at).toLocaleString()}</time></div></>}{p.channel_type!=="network"&&<span className="chip">{p.channel_type}</span>}</div>
