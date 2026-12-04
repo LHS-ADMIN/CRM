@@ -22,7 +22,7 @@ export default async function CampaignsPage(){
       const displayStatus=c.status==="archived"?"Archived":c.status==="draft"?"Draft":c.status==="completed"?"Completed":end.valueOf()<=now?"Completed":start.valueOf()>now?"Scheduled":"Active";
        const active=displayStatus==="Active";
       const pct=Math.max(0,Math.min(100,Math.round(((now-start.valueOf())/Math.max(1,end.valueOf()-start.valueOf()))*100)));
-      return <article className="campaign-card" key={c.id}>
+      return <article className="campaign-card" id={"campaign-"+c.id} style={{scrollMarginTop:100}} key={c.id}>
         <div className="campaign-card-top"><span className={active?"status-badge success":"status-badge"}>{displayStatus}</span><span className="chip accent"><Target size={13}/>{c.audience_type}</span></div>
         <h2>{c.title}</h2><ExpandableRichPost text={c.description||"No campaign description has been added yet."} maxLength={420}/>
         <div className="campaign-meta"><span><CalendarRange size={15}/>{start.toLocaleDateString()} – {end.toLocaleDateString()}</span><span><Trophy size={15}/>{c.metric||"Campaign metric"}</span></div>
