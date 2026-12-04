@@ -9,7 +9,7 @@ export function RichPost({text}:{text:string}){
    if(token.startsWith("**"))chunks.push(<strong key={match.index}>{token.slice(2,-2)}</strong>);
    else if(token.startsWith("__"))chunks.push(<u key={match.index}>{token.slice(2,-2)}</u>);
    else if(token.startsWith("*"))chunks.push(<em key={match.index}>{token.slice(1,-1)}</em>);
-   else {const color=match[2];chunks.push(<span key={match.index} style={{color:colors[color]}}>{token.slice(7+color.length,-8)}</span>);}
+   else {const color=match[2];const openingLength=`[color=${color}]`.length;chunks.push(<span key={match.index} style={{color:colors[color]}}>{token.slice(openingLength,-"[/color]".length)}</span>);}
    last=pattern.lastIndex;
  }
  if(last<text.length)chunks.push(text.slice(last));
