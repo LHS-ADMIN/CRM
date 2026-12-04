@@ -547,3 +547,41 @@ html[data-theme="dark"] .community-page .community-directory-search{background:#
 html[data-theme="dark"] .community-page .community-directory-heading p{color:#d2ddea!important}
 @media(max-width:800px){.community-page .community-directory-search{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}.community-page .community-directory-form{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}}
 @media(max-width:440px){.community-page .community-directory-form{grid-template-columns:auto minmax(0,1fr)}.community-page .community-directory-form .btn{grid-column:1/-1;width:100%}.community-page .composer{padding:12px}.community-page .creator-post-audience{padding:6px 9px}.community-page .creator-post-audience span{display:none}}
+
+
+/* Compact campaign previews in Community; training and meeting cards remain unchanged. */
+.event-grid .event-card.campaign-event-card{
+ padding:0;overflow:hidden;border-radius:14px;border-left:4px solid #be70d8;
+ box-shadow:0 3px 14px rgba(13,31,55,.05);min-width:0
+}
+.campaign-event-link{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:12px 15px;min-height:103px;text-decoration:none;color:inherit
+}
+.campaign-event-link:focus-visible{outline:3px solid #367ac4;outline-offset:-4px}
+.campaign-event-link:hover{background:rgba(81,132,179,.055)}
+.campaign-event-body{min-width:0;flex:1}
+.campaign-event-kind{
+ display:inline-flex;align-items:center;gap:5px;font-size:.74rem;
+ font-weight:750;letter-spacing:.01em;color:#846127
+}
+.event-grid .campaign-event-card h3{
+ font-size:1rem;line-height:1.27;font-weight:760;letter-spacing:-.01em;
+ margin:4px 0 5px;overflow-wrap:anywhere
+}
+.event-grid .campaign-event-card .campaign-event-end{
+ font-size:.83rem;line-height:1.3;letter-spacing:0;
+ margin:0;color:#54677f;white-space:normal
+}
+.campaign-event-end time{font-size:inherit;font-weight:680;color:#244f86}
+.campaign-event-chevron{flex:none;color:#637892}
+html[data-theme="dark"] .campaign-event-kind{color:#efce86!important}
+html[data-theme="dark"] .event-grid .campaign-event-card .campaign-event-end,
+html[data-theme="dark"] .campaign-event-chevron{color:#c8d8e9!important}
+html[data-theme="dark"] .campaign-event-link:hover{background:rgba(180,208,241,.08)}
+@media(max-width:650px){
+ .event-grid .event-card.campaign-event-card{border-radius:13px}
+ .campaign-event-link{padding:11px 13px;min-height:96px}
+ .event-grid .campaign-event-card h3{font-size:1rem;line-height:1.25;margin:4px 0}
+ .event-grid .campaign-event-card .campaign-event-end{font-size:.81rem}
+}
