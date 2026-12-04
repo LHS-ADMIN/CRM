@@ -2,7 +2,7 @@
 import { FormEvent,useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays,FileUp,Plus,CheckCircle2 } from "lucide-react";
+import { CalendarDays,FileUp,Plus,CheckCircle2,ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { InlineAttachmentViewer } from "@/components/attachment-display";
 export type CommunityEvent={id:string;title:string;details:string;event_type:string;starts_at:string;ends_at:string|null;team_id:string|null;file_path:string|null;file_name:string|null;file_type?:string|null;require_ack:boolean};
@@ -66,17 +66,24 @@ export function CommunityEventBoard({events,campaigns,loadError,userId,activeRol
    <button className="btn primary" disabled={busy}>{busy?"Saving…":"Publish event"}</button>
   </form>}
   <div className="event-grid">
-   {campaigns.map(campaign=><article className="event-card" key={"campaign-"+campaign.id}>
-    <span className="chip accent"><CalendarDays size={15}/> Campaign · {new Date(campaign.start_at).getTime()>Date.now()?"Upcoming":"Active"}</span>
-    <h3>{campaign.title}</h3>
-    <p><strong>{new Date(campaign.start_at).getTime()>Date.now()?"Starts":"Ends"}:</strong>{" "}
-      <time dateTime={new Date(campaign.start_at).getTime()>Date.now()?campaign.start_at:campaign.end_at}>
-        {new Date(new Date(campaign.start_at).getTime()>Date.now()?campaign.start_at:campaign.end_at)
-          .toLocaleString("en-US",{timeZone:"America/New_York",dateStyle:"long",timeStyle:"short"})} ET
-      </time>
-    </p>
-    <div className="event-actions"><Link className="btn primary" href={"/portal/campaigns#campaign-"+campaign.id}>View campaign</Link></div>
-   </article>)}
+   {campaigns.map(campaign=>{
+    const upcoming=new Date(campaign.start_at).getTime()>Date.now();
+    const relevantTime=upcoming?campaign.start_at:campaign.end_at;
+    const dateLabel=new Date(relevantTime).toLocaleString("en-US",{
+      timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"
+    })+" ET";
+    return <article className="event-card campaign-event-card" key={"campaign-"+campaign.id}>
+      <Link className="campaign-event-link" href={"/portal/campaigns#campaign-"+campaign.id}
+        aria-label={"View "+campaign.title+" in Campaign Hub"}>
+        <div className="campaign-event-body">
+          <span className="campaign-event-kind"><CalendarDays size={13}/>{upcoming?"Upcoming campaign":"Active campaign"}</span>
+          <h3>{campaign.title}</h3>
+          <p className="campaign-event-end">{upcoming?"Starts":"Ends"}: <time dateTime={relevantTime}>{dateLabel}</time></p>
+        </div>
+        <ChevronRight size={21} className="campaign-event-chevron" aria-hidden="true"/>
+      </Link>
+    </article>;
+  })}
    {events.map(event=><article className="event-card" key={"event-"+event.id}>
    <span className="chip accent"><CalendarDays size={15}/> {event.event_type}</span>
    <h3>{event.title}</h3>
