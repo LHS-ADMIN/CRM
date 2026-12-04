@@ -3,8 +3,8 @@ import { Archive, CalendarDays, ChevronLeft, ChevronRight, Clock3, Swords } from
 import { createClient } from "@/lib/supabase/server";
 import { BattleCalendarActions } from "./battle-calendar-actions";
 
-function easternToday(){
-  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+function easternToday(at:Date=new Date()){
+  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(at);
   const get=(type:string)=>parts.find(p=>p.type===type)?.value||"";
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
