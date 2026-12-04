@@ -19,7 +19,7 @@ export default async function CampaignsPage(){
     <div className="page-head"><div><span className="section-kicker">Campaign Manager</span><h1>Campaign hub</h1></div><div className="head-actions"><CampaignCreatePanel userId={user.id} activeRole={profile?.active_role||"creator"} teams={teams||[]}/></div></div>
     <div className="campaign-grid">{(data||[]).length?(data||[]).map((c:any)=>{
       const start=new Date(c.start_at),end=new Date(c.end_at);
-      const displayStatus=c.status==="archived"?"Archived":c.status==="draft"?"Draft":end.valueOf()<now?"Completed":start.valueOf()>now?"Scheduled":"Active";
+      const displayStatus=c.status==="archived"?"Archived":c.status==="draft"?"Draft":c.status==="completed"?"Completed":end.valueOf()<=now?"Completed":start.valueOf()>now?"Scheduled":"Active";
        const active=displayStatus==="Active";
       const pct=Math.max(0,Math.min(100,Math.round(((now-start.valueOf())/Math.max(1,end.valueOf()-start.valueOf()))*100)));
       return <article className="campaign-card" key={c.id}>
