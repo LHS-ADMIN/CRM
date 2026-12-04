@@ -8,6 +8,13 @@ function easternToday(){
   const get=(type:string)=>parts.find(p=>p.type===type)?.value||"";
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
+function easternClock(now:Date){
+  const parts=new Intl.DateTimeFormat("en-US",{
+    timeZone:"America/New_York",hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+  }).formatToParts(now);
+  const part=(type:string)=>parts.find(p=>p.type===type)?.value||"00";
+  return part("hour")+":"+part("minute");
+}
 function monthValue(raw?:string){
   if(raw&&/^\d{4}-\d{2}$/.test(raw)){
     const [y,m]=raw.split("-").map(Number);
@@ -45,17 +52,20 @@ function conciseBattleChange(change:{
  return details.join(" · ")||null;
 }
 
-export default async function BattlesPage({searchParams}:{searchParams:Promise<{month?:string;day?:string}>}){
+export default async function BattlesPage({searchParams}:{searchParams:Promise<{month?:string;day?:string;status?:string}>}){
   const params=await searchParams;
   const month=monthValue(params.month);
   const next=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,1));
   const prev=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()-1,1));
   const monthKey=ym(month);
-  const todayKey=easternToday();
+  const now=new Date();
+  const todayKey=easternToday(now);
+  const currentETClock=easternClock(now);
   const currentMonthKey=todayKey.slice(0,7);
   const isArchived=monthKey<currentMonthKey;
+  const selectedStatus=params.status==="open"||params.status==="filled"||params.status==="confirmed"?params.status:null;
 
-  const selectedDay=params.day&&/^\d{4}-\d{2}-\d{2}$/.test(params.day)&&params.day.startsWith(monthKey+"-")
+  const selectedDay=!selectedStatus&&params.day&&/^\d{4}-\d{2}-\d{2}$/.test(params.day)&&params.day.startsWith(monthKey+"-")
     ?params.day
     :null;
 
@@ -115,8 +125,13 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     };
   });
 
+  // Show change alerts only while the scheduled matchup is still in the future.
+  // Past change history remains stored; it is never deleted by this view.
+  const isUpcomingBattle=(battle:NonNullable<typeof monthBattles>[number])=>
+    battle.battle_date>todayKey||
+    (battle.battle_date===todayKey&&battle.time_sort.slice(0,5)>currentETClock);
   const statusOf=(battle:NonNullable<typeof monthBattles>[number])=>{
-    if(battle.alert_reason)return "Alert";
+    if(battle.alert_reason&&isUpcomingBattle(battle))return "Alert";
     return battle.status==="open"?"Open":battle.status==="filled"?"Filled":battle.status==="confirmed"?"Confirmed":battle.status;
   };
   const categoryCounts={open:0,filled:0,confirmed:0,alerts:0};
@@ -135,13 +150,16 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     byDate.set(battle.battle_date,rows);
   }
 
-  const detailRows=selectedDay
-    ?(monthBattles||[]).filter(b=>b.battle_date===selectedDay)
-    :(monthBattles||[]);
-
-  const detailTitle=selectedDay
-    ?`Battles for ${prettyDate(selectedDay)}`
-    :`${month.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})} battles`;
+  const detailRows=(monthBattles||[]).filter(b=>
+    (!selectedDay||b.battle_date===selectedDay)&&(!selectedStatus||b.status===selectedStatus)
+  );
+  const monthLabel=month.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
+  const selectedStatusLabel=selectedStatus?selectedStatus[0].toUpperCase()+selectedStatus.slice(1):null;
+  const detailTitle=selectedStatus
+    ?`${selectedStatusLabel} battles — ${monthLabel}`
+    :selectedDay?`Battles for ${prettyDate(selectedDay)}`:`${monthLabel} battles`;
+  const displayStatusOf=(battle:NonNullable<typeof monthBattles>[number])=>
+    selectedStatus?(selectedStatusLabel||statusOf(battle)):statusOf(battle);
 
   type BattleRow=NonNullable<typeof monthBattles>[number];
   // Any signed-in viewer may save a battle they can see; the calendar only copies public matchup details.
@@ -152,7 +170,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     opponentAgency:b.opponent_agency,diamondRange:b.diamond_range,
     updatedAt:b.updated_at
   }}/>;
-  return <div className={"battles-page"+(selectedDay?" has-selected-day":"")}>
+  return <div className={"battles-page"+(selectedDay?" has-selected-day":"")+(selectedStatus?" has-status-filter":"")}>
     <div className="page-head">
       <div>
         <span className="section-kicker">Battle Central</span>
@@ -172,14 +190,16 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
       <a href="https://docs.google.com/spreadsheets/d/1UFy-feoxpZAK3tb2cX2OmDS3iBXBD_nRn31iZX70Pqw/edit" target="_blank" rel="noopener noreferrer" className="btn">Open LHS Battle Sheet ↗</a>
     </div>
     <section className="battle-alert-summary panel" aria-label="Battle status summary">
-      <span><strong>{categoryCounts.open}</strong> Open</span>
-      <span><strong>{categoryCounts.filled}</strong> Filled</span>
-      <span className="battle-confirmed-count"><strong>{categoryCounts.confirmed}</strong> Confirmed</span>
+      <Link href={`/portal/battles?month=${monthKey}&status=open#schedule-detail`} className={"battle-status-filter"+(selectedStatus==="open"?" selected":"")} aria-current={selectedStatus==="open"?"true":undefined} aria-label={`Show ${categoryCounts.open} open battles`}><strong>{categoryCounts.open}</strong> Open</Link>
+      <Link href={`/portal/battles?month=${monthKey}&status=filled#schedule-detail`} className={"battle-status-filter"+(selectedStatus==="filled"?" selected":"")} aria-current={selectedStatus==="filled"?"true":undefined} aria-label={`Show ${categoryCounts.filled} filled battles`}><strong>{categoryCounts.filled}</strong> Filled</Link>
+      <Link href={`/portal/battles?month=${monthKey}&status=confirmed#schedule-detail`} className={"battle-status-filter battle-confirmed-count"+(selectedStatus==="confirmed"?" selected":"")} aria-current={selectedStatus==="confirmed"?"true":undefined} aria-label={`Show ${categoryCounts.confirmed} confirmed battles`}><strong>{categoryCounts.confirmed}</strong> Confirmed</Link>
       <a href="#battle-alerts" className={categoryCounts.alerts?"battle-alert-count active battle-alert-link":"battle-alert-count battle-alert-link"} aria-label={`Show ${categoryCounts.alerts} battle alerts`}><strong>{categoryCounts.alerts}</strong> Alerts <span aria-hidden="true">↓</span></a>
     </section>
     <div className="battle-status-legend" aria-label="Battle status colors">
-      <span className="battle-status open">Open</span><span className="battle-status filled">Filled</span>
-      <span className="battle-status confirmed">Confirmed</span><span className="battle-status alert">Alert</span>
+      <Link href={`/portal/battles?month=${monthKey}&status=open#schedule-detail`} className={"battle-status open"+(selectedStatus==="open"?" selected":"")}>Open</Link>
+      <Link href={`/portal/battles?month=${monthKey}&status=filled#schedule-detail`} className={"battle-status filled"+(selectedStatus==="filled"?" selected":"")}>Filled</Link>
+      <Link href={`/portal/battles?month=${monthKey}&status=confirmed#schedule-detail`} className={"battle-status confirmed"+(selectedStatus==="confirmed"?" selected":"")}>Confirmed</Link>
+      <a href="#battle-alerts" className="battle-status alert">Alert</a>
     </div>
     <section className="panel battle-alerts-panel" id="battle-alerts" aria-labelledby="battle-alerts-heading">
       <h2 id="battle-alerts-heading">Battle alerts ({alertBattles.length})</h2>
@@ -242,26 +262,27 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     <section className="panel battle-detail-panel" id="schedule-detail">
       <div className="panel-head">
         <div>
-          <span className="section-kicker">{selectedDay?"Selected day":"Schedule detail"}</span>
+          <span className="section-kicker">{selectedStatus?"Filtered battles":selectedDay?"Selected day":"Schedule detail"}</span>
           <h2>{detailTitle}</h2>
-          <p className="battle-detail-copy">{selectedDay
-            ?`${detailRows.length} ${detailRows.length===1?"battle":"battles"} scheduled for this date.`
+          <p className="battle-detail-copy">{selectedStatus
+            ?`${detailRows.length} ${selectedStatusLabel?.toLowerCase()} ${detailRows.length===1?"battle":"battles"} in ${monthLabel}.`
+            :selectedDay?`${detailRows.length} ${detailRows.length===1?"battle":"battles"} scheduled for this date.`
             :"Only battles from this month are shown here. Previous months remain available through the calendar archive."
           }</p>
         </div>
-        {selectedDay&&<Link className="btn battle-day-close" href={`/portal/battles?month=${monthKey}`}><CalendarDays size={17}/> Back to month</Link>}
+        {(selectedDay||selectedStatus)&&<Link className="btn battle-day-close" href={`/portal/battles?month=${monthKey}`}><CalendarDays size={17}/> Back to month</Link>}
       </div>
 
-      {selectedDay&&<div className="mobile-battle-day-list" aria-label={"Battles for "+prettyDate(selectedDay)}>
+      {(selectedDay||selectedStatus)&&<div className="mobile-battle-day-list" aria-label={selectedStatus?`${selectedStatusLabel} battles in ${monthLabel}`:"Battles for "+prettyDate(selectedDay!)}>
         {detailRows.length?detailRows.map(b=><article className="mobile-day-battle" key={b.id}>
-          <div className="mobile-day-battle-top"><strong>{b.time_est}</strong><span className={"battle-status "+statusOf(b).toLowerCase()}>{statusOf(b)}</span></div>
+          <div className="mobile-day-battle-top"><strong>{b.time_est}</strong><span className={"battle-status "+displayStatusOf(b).toLowerCase()}>{displayStatusOf(b)}</span></div>
           {statusOf(b)==="Alert"&&<p className="battle-alert-reason">{b.alert_reason}</p>}
           <div className="mobile-day-battle-names"><strong>{b.creator_handle||"LHS Creator"}</strong><span>vs.</span><strong>{b.opponent_name||"Opponent not assigned"}</strong></div>
           <div className="mobile-day-battle-meta">
             {b.diamond_range&&<span>Diamond average: {b.diamond_range}</span>}
           </div>
           {canSyncBattle(b)&&<div className="mobile-day-battle-calendar">{calendarActions(b,true)}</div>}
-        </article>):<p className="mobile-day-empty">No battles are scheduled for this day.</p>}
+        </article>):<p className="mobile-day-empty">{selectedStatus?`No ${selectedStatus} battles in ${monthLabel}.`:"No battles are scheduled for this day."}</p>}
       </div>}
       <div className="table-wrap">
         <table className="table battle-table">
@@ -272,9 +293,9 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
             <td>{b.creator_handle||"—"}</td>
             <td>{b.opponent_name||"—"}</td>
             <td>{b.diamond_range||"—"}</td>
-            <td><span className={"battle-status "+statusOf(b).toLowerCase()} title={b.alert_reason||undefined}>{statusOf(b)}</span></td>
+            <td><span className={"battle-status "+displayStatusOf(b).toLowerCase()} title={statusOf(b)==="Alert"?b.alert_reason||undefined:undefined}>{displayStatusOf(b)}</span></td>
             <td>{canSyncBattle(b)?calendarActions(b):<span className="calendar-sync-unavailable">A valid time is required</span>}</td>
-          </tr>):<tr><td colSpan={7}><div className="empty-state compact">No battles are scheduled for this date.</div></td></tr>}</tbody>
+          </tr>):<tr><td colSpan={7}><div className="empty-state compact">{selectedStatus?`No ${selectedStatus} battles in ${monthLabel}.`:"No battles are scheduled for this date."}</div></td></tr>}</tbody>
         </table>
       </div>
     </section>
