@@ -37,8 +37,8 @@ export default async function CommunityPage(){
   const socialByUser=new Map((socialAuthors||[]).filter(x=>x.user_id).map(x=>[x.user_id as string,x.creator_id]));
   const replyCount=new Map<string,number>(); for(const r of replies||[])replyCount.set(r.post_id,(replyCount.get(r.post_id)||0)+1);
 
-  return <>
-    <div className="page-head"><div><span className="section-kicker">Creator Community</span><h1>Network conversation</h1><p>Share statuses, join conversations, discover creators across LHS, and stay connected without friend requests.</p></div><div className="head-actions"><Link className="btn primary" href="/portal/community/creators"><UsersRound size={16}/> Creator Directory</Link><span className="chip accent"><MessagesSquare size={14}/>{posts?.length||0} posts in the last 60 days</span></div></div>
+  return <div className="community-page">
+     <div className="page-head"><div><span className="section-kicker">Creator Community</span><h1>Network conversation</h1><p>Share statuses, join conversations, discover creators across LHS, and stay connected without friend requests.</p></div><div className="head-actions"><Link className="btn primary" href="/portal/community/creators"><UsersRound size={16}/> Creator Directory</Link><span className="chip accent"><MessagesSquare size={14}/>{posts?.length||0} posts in the last 60 days</span></div></div>
 
     <section className="community-top-tools" aria-label="Community quick guide and creator directory"><div className="panel card-pad"><span className="section-kicker">Channel guide</span><h3>Keep conversation organized</h3><div className="channel-guide"><div><span className="channel-dot network"/><p><strong>LHS</strong><small>Visible across LHS and on your creator profile</small></p></div><div><span className="channel-dot team"/><p><strong>Team</strong><small>Scoped to your community</small></p></div><div><span className="channel-dot leadership"/><p><strong>Leadership</strong><small>Managers and Admin</small></p></div></div></div><div className="panel card-pad community-directory-side"><UsersRound size={24}/><h3>Meet the network</h3><p>Browse every active LHS creator and see their public profile and statuses.</p><Link className="btn" href="/portal/community/creators">Open Creator Directory</Link></div></section>
     <section className="community-network-banner">
@@ -59,5 +59,5 @@ export default async function CommunityPage(){
       </article>}):<div className="panel empty-state">No community posts yet.</div>}</section>
       
     </div>
-  </>;
+  </div>;
 }

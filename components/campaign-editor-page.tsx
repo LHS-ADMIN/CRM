@@ -61,7 +61,7 @@ export function CampaignEditorPage({userId,activeRole,teams,existing}:{
     start_at:start.toISOString(),end_at:end.toISOString(),
     rules:String(f.get("rules")||"").trim()||null,
     metric:String(f.get("metric")||"").trim()||null,
-    status:"active",active:true,created_by:existing?.created_by||userId,source_type:"crm"
+    status:end.valueOf()<=Date.now()?"completed":start.valueOf()>Date.now()?"scheduled":"active",active:true,created_by:existing?.created_by||userId,source_type:"crm"
    };
    const record=idBefore
     ?await db.from("campaigns").update(payload).eq("id",idBefore).select("id").single()

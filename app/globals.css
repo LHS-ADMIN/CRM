@@ -1245,3 +1245,26 @@ html[data-theme="dark"] .social-status-composer .textarea::placeholder{color:#c1
  .return-top{bottom:calc(85px + env(safe-area-inset-bottom,0px));right:12px;width:52px;height:52px;padding:0;justify-content:center}
  .return-top span{display:none}
 }
+
+/* LHS Community: consistent typography and calmer visual hierarchy */
+.community-page{font-family:Inter,ui-sans-serif,"Segoe UI",Arial,sans-serif;font-size:1rem;line-height:1.55;letter-spacing:normal}
+.community-page .page-head h1{font-size:clamp(1.65rem,2.5vw,2.1rem);font-weight:750;line-height:1.2;letter-spacing:-.025em}
+.community-page .page-head p{font-size:.97rem;line-height:1.6;max-width:54rem}
+.community-page :is(h2,h3){font-weight:730;letter-spacing:-.02em;line-height:1.3}
+.community-page .community-top-tools{gap:14px;margin:16px 0}
+.community-page .community-top-tools>.panel{padding:18px;border-radius:16px;box-shadow:0 6px 25px rgba(16,37,64,.05)}
+.community-page .community-top-tools h3{font-size:1.08rem;margin:4px 0 12px}
+.community-page .community-top-tools :is(p,small){font-size:.92rem;line-height:1.5;font-weight:400;letter-spacing:0}
+.community-page .community-top-tools .channel-guide strong{font-size:.96rem;font-weight:700}
+.community-page .community-network-banner{border-radius:18px;padding:24px;box-shadow:0 10px 30px rgba(8,27,48,.12)}
+.community-page .community-network-banner:after{content:none}
+.community-page .community-network-banner h2{font-size:clamp(1.3rem,2.3vw,1.8rem);font-weight:740;letter-spacing:-.025em;line-height:1.25}
+.community-page .community-network-banner p{font-size:.96rem;line-height:1.58}
+.community-page .post-card,.community-page .post-card:nth-child(3n+2),.community-page .post-card:nth-child(3n+3){border:1px solid #dce4ee;border-radius:16px;background:#fff;box-shadow:0 5px 20px rgba(16,37,64,.05);transition:box-shadow .16s ease}
+.community-page .post-card:hover{transform:none;box-shadow:0 8px 24px rgba(16,37,64,.09)}
+.community-page .post-head strong,.community-page .post-profile-link strong,.community-page .community-reply strong{font-size:1rem!important;font-weight:720;letter-spacing:0}
+.community-page .post-card>p,.community-page .post-rich-text,.community-page .community-reply .post-rich-text{font-size:1rem!important;line-height:1.62!important;font-weight:400;letter-spacing:0}
+.community-page .post-head :is(time,span),.community-page .community-reply time,.community-page .post-footer{font-size:.85rem!important;line-height:1.45;font-weight:450}
+.community-page .community-reply{border-radius:12px;padding:13px 15px;margin:12px 0}
+@media(max-width:700px){.community-page .page-head h1{font-size:1.65rem}.community-page .community-network-banner{padding:18px}.community-page .community-top-tools>.panel{padding:16px}.community-page .post-card{padding:16px!important}}
+html[data-theme="dark"] .community-page .post-card{background:#1d2f49!important;border-color:#506581!important}

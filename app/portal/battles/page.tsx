@@ -28,6 +28,23 @@ function formatEasternTime(value?:string|null){
   return `${hour%12||12}:${String(minute).padStart(2,"0")} ${hour>=12?"PM":"AM"} ET`;
 }
 
+
+function knownOpponent(value?:string|null){
+ const normalized=String(value||"").trim().replace(/^@/,"").toLowerCase();
+ return ["","tbd","unknown","opponent tbd","unassigned","none","null"].includes(normalized)?"":normalized;
+}
+function conciseBattleChange(change:{
+ previous_time_et:string|null;current_time_et:string|null;
+ previous_opponent_handle:string|null;current_opponent_handle:string|null;
+}){
+ const details:string[]=[];
+ const oldTime=formatEasternTime(change.previous_time_et),newTime=formatEasternTime(change.current_time_et);
+ if(oldTime&&newTime&&oldTime!==newTime)details.push("Time changed: "+oldTime.replace(" ET","")+" → "+newTime);
+ const oldOpponent=knownOpponent(change.previous_opponent_handle),newOpponent=knownOpponent(change.current_opponent_handle);
+ if(oldOpponent&&newOpponent&&oldOpponent!==newOpponent)details.push("Opponent changed: @"+oldOpponent+" → @"+newOpponent);
+ return details.join(" · ")||null;
+}
+
 export default async function BattlesPage({searchParams}:{searchParams:Promise<{month?:string;day?:string}>}){
   const params=await searchParams;
   const month=monthValue(params.month);
@@ -73,7 +90,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
   if(changeError)throw new Error("The LHS battle change history is temporarily unavailable");
   const mostRecentChange=new Map<string,NonNullable<typeof changeRows>[number]>();
   for(const event of changeRows||[]){
-    if(!mostRecentChange.has(event.record_key))mostRecentChange.set(event.record_key,event);
+    if(conciseBattleChange(event)&&!mostRecentChange.has(event.record_key))mostRecentChange.set(event.record_key,event);
   }
   const monthBattles=(unifiedRows||[]).map(row=>{
     const change=mostRecentChange.get(row.record_key);
@@ -92,31 +109,15 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
       status:row.confirmation_state==="open"||!row.opponent_handle?"open":row.confirmation_state==="confirmed"?"confirmed":"filled",
       updated_at:row.synced_at,
       synced_at:row.synced_at,
-      alert_reason:change?.note||null,
+      alert_reason:change?conciseBattleChange(change):null,
       alert_at:change?.changed_at||null,
-      alert_previous_opponent:change?.previous_opponent_handle||null,
-      alert_new_opponent:change?.current_opponent_handle||null,
-      alert_previous_time:formatEasternTime(change?.previous_time_et),
-      alert_new_time:formatEasternTime(change?.current_time_et),
       source_confirm:row.confirmation_raw
     };
   });
 
-  const isSoon=(b:{battle_date:string;time_sort:string|null})=>{
-    if(!b.time_sort)return false;
-    const now=Date.now();
-    const [year,mo,day]=b.battle_date.split("-").map(Number);
-    const [hours,minutes]=b.time_sort.split(":").map(Number);
-    const probe=new Date(Date.UTC(year,mo-1,day,hours,minutes));
-    const offsetName=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",timeZoneName:"shortOffset"}).formatToParts(probe).find(p=>p.type==="timeZoneName")?.value||"GMT-5";
-    const hoursOffset=Number(offsetName.replace("GMT",""))||-5;
-    const battleAt=Date.UTC(year,mo-1,day,hours-hoursOffset,minutes);
-    return battleAt>now&&battleAt<=now+48*3600*1000;
-  };
-  const statusOf=(b:NonNullable<typeof monthBattles>[number])=>{
-    if(b.alert_reason)return "Alert";
-    if(b.status==="filled"&&activeRole==="manager"&&isSoon(b))return "Alert";
-    return b.status==="open"?"Open":b.status==="filled"?"Filled":b.status==="confirmed"?"Confirmed":b.status;
+  const statusOf=(battle:NonNullable<typeof monthBattles>[number])=>{
+    if(battle.alert_reason)return "Alert";
+    return battle.status==="open"?"Open":battle.status==="filled"?"Filled":battle.status==="confirmed"?"Confirmed":battle.status;
   };
   const categoryCounts={open:0,filled:0,confirmed:0,alerts:0};
   for(const b of monthBattles||[]){
@@ -183,14 +184,10 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     <section className="panel battle-alerts-panel" id="battle-alerts" aria-labelledby="battle-alerts-heading">
       <h2 id="battle-alerts-heading">Battle alerts ({alertBattles.length})</h2>
       {alertBattles.length?<div className="battle-alert-items">{alertBattles.map(b=><article className="battle-alert-item" key={b.id}>
-        <div className="battle-alert-head"><strong>{b.creator_handle||"LHS Creator"}</strong><span className="battle-status alert">Alert</span></div>
+        <div className="battle-alert-head"><strong>{b.creator_handle||"LHS Creator"}</strong></div>
         <div className="battle-alert-sub">{prettyDate(b.battle_date)} · {b.time_est}</div>
-        <p className="battle-alert-reason">{b.alert_reason||"Not marked confirmed within 48 hours of battle time."}</p>
-        {(b.alert_previous_opponent||b.alert_new_opponent)&&<p><strong>Opponent:</strong> {b.alert_previous_opponent||"Unknown"} → {b.alert_new_opponent||b.opponent_name||"Unassigned"}</p>}
-        {(b.alert_previous_time||b.alert_new_time)&&<p><strong>Time:</strong> {b.alert_previous_time||"Unknown"} → {b.alert_new_time||b.time_est}</p>}
-        {b.alert_reason&&!b.alert_previous_opponent&&!b.alert_previous_time&&<p className="muted">Earlier alert: the previous value was not recorded.</p>}
-        <Link className="battle-alert-day-link" href={`/portal/battles?month=${monthKey}&day=${b.battle_date}#schedule-detail`}>View this battle</Link>
-      </article>)}</div>:<p className="muted">No active battle alerts this month.</p>}
+        <p className="battle-alert-reason">{b.alert_reason}</p>
+       </article>)}</div>:<p className="muted">No active battle alerts this month.</p>}
     </section>
     <section className="panel calendar-panel" id="battle-calendar">
       <div className="calendar-toolbar">
@@ -258,7 +255,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
       {selectedDay&&<div className="mobile-battle-day-list" aria-label={"Battles for "+prettyDate(selectedDay)}>
         {detailRows.length?detailRows.map(b=><article className="mobile-day-battle" key={b.id}>
           <div className="mobile-day-battle-top"><strong>{b.time_est}</strong><span className={"battle-status "+statusOf(b).toLowerCase()}>{statusOf(b)}</span></div>
-          {statusOf(b)==="Alert"&&<p className="battle-alert-reason">{b.alert_reason||"Not marked confirmed within 48 hours of battle time."}</p>}
+          {statusOf(b)==="Alert"&&<p className="battle-alert-reason">{b.alert_reason}</p>}
           <div className="mobile-day-battle-names"><strong>{b.creator_handle||"LHS Creator"}</strong><span>vs.</span><strong>{b.opponent_name||"Opponent not assigned"}</strong></div>
           <div className="mobile-day-battle-meta">
             {b.diamond_range&&<span>Diamond average: {b.diamond_range}</span>}
