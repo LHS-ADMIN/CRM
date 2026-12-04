@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle, MessagesSquare, Search, Sparkles, UsersRound } from "lucide-react";
+import { MessageCircle, MessagesSquare, Search, UsersRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { CommunityReplyForm } from "@/components/community-reply-form";
 import { CommunityComposerShell } from "@/components/community-composer-shell";
@@ -13,11 +13,10 @@ export default async function CommunityPage(){
   const sixtyDaysAgo=new Date(Date.now()-60*24*60*60*1000).toISOString();
   const {data:{user}}=await supabase.auth.getUser();
   if(!user)return null;
-  const [{data:posts},{data:profile},{data:memberships},{data:creatorPreview},{count:creatorCount}]=await Promise.all([
+  const [{data:posts},{data:profile},{data:memberships},{count:creatorCount}]=await Promise.all([
     supabase.from("community_posts").select("id,body,channel_type,team_id,active,created_at,author_user_id").gte("created_at",sixtyDaysAgo).order("created_at",{ascending:false}).limit(100),
     supabase.from("profiles").select("active_role").eq("id",user.id).single(),
     supabase.from("team_memberships").select("team_id").eq("user_id",user.id).eq("active",true),
-    supabase.from("creator_directory").select("creator_id,user_id,display_name,tiktok_handle,avatar_url,niche").eq("active",true).order("display_name").limit(8),
     supabase.from("creator_directory").select("*",{count:"exact",head:true}).eq("active",true)
   ]);
   const {data:upcomingEvents}=await (supabase as any).from("community_events").select("*").gte("starts_at",new Date().toISOString()).order("starts_at").limit(30);
@@ -38,12 +37,26 @@ export default async function CommunityPage(){
   const replyCount=new Map<string,number>(); for(const r of replies||[])replyCount.set(r.post_id,(replyCount.get(r.post_id)||0)+1);
 
   return <div className="community-page">
-     <div className="page-head"><div><span className="section-kicker">Creator Community</span><h1>Network conversation</h1><p>Share statuses, join conversations, discover creators across LHS, and stay connected without friend requests.</p></div><div className="head-actions"><Link className="btn primary" href="/portal/community/creators"><UsersRound size={16}/> Creator Directory</Link><span className="chip accent"><MessagesSquare size={14}/>{posts?.length||0} posts in the last 60 days</span></div></div>
+     <div className="page-head"><div><span className="section-kicker">Creator Community</span><h1>Network conversation</h1><p>Share updates and connect with creators across LHS.</p></div><div className="head-actions"><span className="chip accent"><MessagesSquare size={14}/>{posts?.length||0} posts in the last 60 days</span></div></div>
 
-    <section className="community-top-tools" aria-label="Community quick guide and creator directory"><div className="panel card-pad"><span className="section-kicker">Channel guide</span><h3>Keep conversation organized</h3><div className="channel-guide"><div><span className="channel-dot network"/><p><strong>LHS</strong><small>Visible across LHS and on your creator profile</small></p></div><div><span className="channel-dot team"/><p><strong>Team</strong><small>Scoped to your community</small></p></div><div><span className="channel-dot leadership"/><p><strong>Leadership</strong><small>Managers and Admin</small></p></div></div></div><div className="panel card-pad community-directory-side"><UsersRound size={24}/><h3>Meet the network</h3><p>Browse every active LHS creator and see their public profile and statuses.</p><Link className="btn" href="/portal/community/creators">Open Creator Directory</Link></div></section>
-    <section className="community-network-banner">
-      <div><span className="section-kicker light">Your LHS network</span><h2>{creatorCount||0} creators. One connected community.</h2><p>Everyone in LHS is already connected. Browse profiles, learn what other creators do, and see the Network statuses they share.</p><form className="community-network-search" action="/portal/community/creators"><Search size={17}/><input name="q" aria-label="Search LHS creator network" placeholder="Search creator name, TikTok username, or niche…"/><button className="btn gold">Search creators</button></form><Link className="btn light" href="/portal/community/creators"><UsersRound size={16}/> See all creators</Link></div>
-      <div className="community-creator-preview">{(creatorPreview||[]).map((c,i)=><Link href={"/portal/community/creators/"+c.creator_id} className={"preview-creator p"+(i%4)} key={c.creator_id} title={c.display_name}>{c.avatar_url?<img src={c.avatar_url} alt=""/>:<span>{c.display_name[0]?.toUpperCase()||"L"}</span>}</Link>)}<div className="preview-network-orb"><Sparkles size={20}/></div></div>
+    <section className="community-top-tools" aria-label="Community channel guide">
+      <div className="panel card-pad"><span className="section-kicker">Channel guide</span>
+        <div className="channel-guide">
+          <div><span className="channel-dot network"/><p><strong>LHS</strong><small>Visible throughout the network</small></p></div>
+          <div><span className="channel-dot team"/><p><strong>Team</strong><small>Your community</small></p></div>
+          <div><span className="channel-dot leadership"/><p><strong>Leadership</strong><small>Managers and Admin</small></p></div>
+        </div>
+      </div>
+    </section>
+    <section className="community-directory-search panel" aria-label="Creator directory">
+      <div className="community-directory-heading"><UsersRound size={23}/><div>
+        <h2>Creator Directory</h2><p>Find creators across LHS · {creatorCount||0} active profiles</p>
+      </div></div>
+      <form className="community-directory-form" action="/portal/community/creators">
+        <Search size={18} aria-hidden="true"/>
+        <input name="q" type="search" aria-label="Search LHS creator directory" placeholder="Search name, @username, or niche"/>
+        <button className="btn primary" type="submit">Search</button>
+      </form>
     </section>
 
     <CommunityEventBoard events={(upcomingEvents||[]) as CommunityEvent[]} userId={user.id} activeRole={profile?.active_role||"creator"} teams={(memberships||[]).map(m=>m.team_id)} initialGoing={(ownRsvps||[]).map((r:{event_id:string})=>r.event_id)}/>
