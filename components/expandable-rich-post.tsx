@@ -1,12 +1,15 @@
 "use client";
-import { useState } from "react";
-import { RichPost } from "@/components/rich-post";
+import {useState} from "react";
+import {RichPost} from "@/components/rich-post";
+
 export function ExpandableRichPost({text,maxLength=340}:{text:string;maxLength?:number}){
- const[expanded,setExpanded]=useState(false);
- const long=text.length>maxLength;
- const clipped=text.slice(0,maxLength).replace(/\s+\S*$/,"").trimEnd()+"…";
+ const [expanded,setExpanded]=useState(false);
+ // Do not truncate raw formatting markup: it exposes [color=red] tags in the feed.
+ const plainLength=text.replace(/\[\/?color(?:=(?:red|blue|green|purple|orange))?\]/gi,"").length;
+ const long=plainLength>maxLength||text.split(/\r?\n/).length>7;
  return <div className="expandable-rich-post">
-  {long&&!expanded?<p className="post-rich-text">{clipped}</p>:<RichPost text={text}/>}
-  {long&&<button type="button" className="show-post-more" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}>{expanded?"Show less":"Show more"}</button>}
+   <div className={long&&!expanded?"rich-post-clipped":undefined}><RichPost text={text}/></div>
+   {long&&<button type="button" className="show-post-more" aria-expanded={expanded}
+     onClick={()=>setExpanded(open=>!open)}>{expanded?"Show less":"Show more"}</button>}
  </div>;
 }
