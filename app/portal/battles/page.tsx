@@ -187,7 +187,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     </div>
 
     <div className="battle-source-links">
-      <a href="https://docs.google.com/spreadsheets/d/1UFy-feoxpZAK3tb2cX2OmDS3iBXBD_nRn31iZX70Pqw/edit" target="_blank" rel="noopener noreferrer" className="btn">Open LHS Battle Sheet ↗</a>
+      <a href="https://docs.google.com/spreadsheets/d/1d5bYTTt_mLUiGKwXf9cq6Dvsc_AyzdttHumLLMkIBGw/edit" target="_blank" rel="noopener noreferrer" className="btn">Open public LHS Battles ↗</a>
     </div>
     <section className="battle-alert-summary panel" aria-label="Battle status summary">
       <Link href={`/portal/battles?month=${monthKey}&status=open#schedule-detail`} className={"battle-status-filter"+(selectedStatus==="open"?" selected":"")} aria-current={selectedStatus==="open"?"true":undefined} aria-label={`Show ${categoryCounts.open} open battles`}><strong>{categoryCounts.open}</strong> Open</Link>
