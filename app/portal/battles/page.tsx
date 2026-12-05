@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Archive, CalendarDays, ChevronLeft, ChevronRight, Clock3, Swords } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { BattleCalendarActions } from "./battle-calendar-actions";
+import { battleStatusLabel, hasUpcomingBattleAlert } from "@/lib/battle-view-status";
 
 function easternToday(at:Date=new Date()){
   const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(at);
@@ -130,18 +131,17 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
   const isUpcomingBattle=(battle:NonNullable<typeof monthBattles>[number])=>
     battle.battle_date>todayKey||
     (battle.battle_date===todayKey&&battle.time_sort.slice(0,5)>currentETClock);
-  const statusOf=(battle:NonNullable<typeof monthBattles>[number])=>{
-    if(battle.alert_reason&&isUpcomingBattle(battle))return "Alert";
-    return battle.status==="open"?"Open":battle.status==="filled"?"Filled":battle.status==="confirmed"?"Confirmed":battle.status;
-  };
+  const statusOf=(battle:NonNullable<typeof monthBattles>[number])=>battleStatusLabel(battle.status);
+  const hasActiveAlert=(battle:NonNullable<typeof monthBattles>[number])=>
+    hasUpcomingBattleAlert(battle.alert_reason,isUpcomingBattle(battle));
   const categoryCounts={open:0,filled:0,confirmed:0,alerts:0};
   for(const b of monthBattles||[]){
     if(b.status==="open")categoryCounts.open++;
     if(b.status==="filled")categoryCounts.filled++;
     if(b.status==="confirmed")categoryCounts.confirmed++;
-    if(statusOf(b)==="Alert")categoryCounts.alerts++;
+    if(hasActiveAlert(b))categoryCounts.alerts++;
   }
-  const alertBattles=(monthBattles||[]).filter(b=>statusOf(b)==="Alert");
+  const alertBattles=(monthBattles||[]).filter(b=>hasActiveAlert(b));
   const lastSynced=(monthBattles||[]).map(b=>b.synced_at).filter((value):value is string=>Boolean(value)).sort().at(-1)||null;
   const byDate=new Map<string,NonNullable<typeof monthBattles>>();
   for(const battle of monthBattles||[]){
@@ -233,12 +233,12 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
             <span>{d.getUTCDate()}</span>
             {rows.length>0&&<span className="calendar-status-dots" aria-hidden="true">
               {(["open","filled","confirmed"] as const).filter(s=>rows.some(b=>b.status===s)).map(s=><i key={s} className={"calendar-dot "+s}/>)}
-              {rows.some(b=>statusOf(b)==="Alert")&&<i className="calendar-dot alert"/>}
+              {rows.some(b=>hasActiveAlert(b))&&<i className="calendar-dot alert"/>}
             </span>}
             {rows.length>0&&<small title={`${rows.length} scheduled ${rows.length===1?"battle":"battles"}`}>{rows.length} {rows.length===1?"battle":"battles"}</small>}
           </div>
           <div className="calendar-events">
-            {rows.slice(0,3).map(b=><div className={"battle-event status-"+b.status+(statusOf(b)==="Alert"?" has-alert":"")} key={b.id} title={`${b.creator_handle||"LHS"} vs ${b.opponent_name||"TBD"}`}>
+            {rows.slice(0,3).map(b=><div className={"battle-event status-"+b.status+(hasActiveAlert(b)?" has-alert":"")} key={b.id} title={`${b.creator_handle||"LHS"} vs ${b.opponent_name||"TBD"}`}>
               <strong>{b.time_est.replace(" ET","")}</strong>
               <span>{b.creator_handle||"LHS Creator"}</span>
               <small>vs {b.opponent_name||"TBD"}</small><em className={"battle-status "+statusOf(b).toLowerCase()}>{statusOf(b)}</em>
@@ -276,7 +276,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
       {(selectedDay||selectedStatus)&&<div className="mobile-battle-day-list" aria-label={selectedStatus?`${selectedStatusLabel} battles in ${monthLabel}`:"Battles for "+prettyDate(selectedDay!)}>
         {detailRows.length?detailRows.map(b=><article className="mobile-day-battle" key={b.id}>
           <div className="mobile-day-battle-top"><strong>{b.time_est}</strong><span className={"battle-status "+displayStatusOf(b).toLowerCase()}>{displayStatusOf(b)}</span></div>
-          {statusOf(b)==="Alert"&&<p className="battle-alert-reason">{b.alert_reason}</p>}
+          {hasActiveAlert(b)&&<p className="battle-alert-reason">{b.alert_reason}</p>}
           <div className="mobile-day-battle-names"><strong>{b.creator_handle||"LHS Creator"}</strong><span>vs.</span><strong>{b.opponent_name||"Opponent not assigned"}</strong></div>
           <div className="mobile-day-battle-meta">
             {b.diamond_range&&<span>Diamond average: {b.diamond_range}</span>}
@@ -293,7 +293,7 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
             <td>{b.creator_handle||"—"}</td>
             <td>{b.opponent_name||"—"}</td>
             <td>{b.diamond_range||"—"}</td>
-            <td><span className={"battle-status "+displayStatusOf(b).toLowerCase()} title={statusOf(b)==="Alert"?b.alert_reason||undefined:undefined}>{displayStatusOf(b)}</span></td>
+            <td><span className={"battle-status "+displayStatusOf(b).toLowerCase()}>{displayStatusOf(b)}</span>{hasActiveAlert(b)&&<a href="#battle-alerts" className="battle-status alert" title={b.alert_reason||undefined} aria-label={`View change alert for ${b.creator_handle||"this creator"}`}>Alert</a>}</td>
             <td>{canSyncBattle(b)?calendarActions(b):<span className="calendar-sync-unavailable">A valid time is required</span>}</td>
           </tr>):<tr><td colSpan={7}><div className="empty-state compact">{selectedStatus?`No ${selectedStatus} battles in ${monthLabel}.`:"No battles are scheduled for this date."}</div></td></tr>}</tbody>
         </table>
