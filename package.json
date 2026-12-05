@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prebuild": "node --experimental-strip-types --test tests/battle-dashboard.test.cjs tests/battle-view-status.test.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
