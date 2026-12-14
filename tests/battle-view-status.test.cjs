@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict");
 const test=require("node:test");
-const { battleStatusLabel, hasUpcomingBattleAlert }=require("../lib/battle-view-status.ts");
+const { battleStatusLabel, hasUpcomingBattleAlert, formatBattleHandles }=require("../lib/battle-view-status.ts");
 
 test("battle status is never replaced by a time-change alert",()=>{
   assert.equal(battleStatusLabel("filled"),"Filled");
@@ -22,4 +22,11 @@ test("past and absent changes do not produce an active change alert",()=>{
 
 test("unexpected states remain visible without being mislabeled Alert",()=>{
   assert.equal(battleStatusLabel("cancelled"),"cancelled");
+});
+
+test("one-on-one and 2v2 matches format every participant",()=>{
+  assert.equal(formatBattleHandles("real_kevin_stanley"),"@real_kevin_stanley");
+  assert.equal(formatBattleHandles("Ksosweet & Torsha969906"),"@Ksosweet & @Torsha969906");
+  assert.equal(formatBattleHandles("@Billb468&@Bmwr2020"),"@Billb468 & @Bmwr2020");
+  assert.equal(formatBattleHandles(null),"");
 });
