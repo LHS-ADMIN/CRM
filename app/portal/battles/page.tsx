@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Archive, CalendarDays, ChevronLeft, ChevronRight, Clock3, Swords } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { BattleCalendarActions } from "./battle-calendar-actions";
-import { battleStatusLabel, hasUpcomingBattleAlert } from "@/lib/battle-view-status";
+import { battleStatusLabel, hasUpcomingBattleAlert, formatBattleHandles } from "@/lib/battle-view-status";
 
 function easternToday(at:Date=new Date()){
   const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(at);
@@ -49,7 +49,7 @@ function conciseBattleChange(change:{
  const oldTime=formatEasternTime(change.previous_time_et),newTime=formatEasternTime(change.current_time_et);
  if(oldTime&&newTime&&oldTime!==newTime)details.push("Time changed: "+oldTime.replace(" ET","")+" → "+newTime);
  const oldOpponent=knownOpponent(change.previous_opponent_handle),newOpponent=knownOpponent(change.current_opponent_handle);
- if(oldOpponent&&newOpponent&&oldOpponent!==newOpponent)details.push("Opponent changed: @"+oldOpponent+" → @"+newOpponent);
+ if(oldOpponent&&newOpponent&&oldOpponent!==newOpponent)details.push("Opponent changed: "+formatBattleHandles(oldOpponent)+" → "+formatBattleHandles(newOpponent));
  return details.join(" · ")||null;
 }
 
@@ -109,11 +109,11 @@ export default async function BattlesPage({searchParams}:{searchParams:Promise<{
     return {
       id:row.record_key,
       creator_id:null as string|null,
-      creator_handle:"@"+row.creator_handle,
+      creator_handle:formatBattleHandles(row.creator_handle),
       battle_date:row.battle_date,
       time_est:`${hour%12||12}:${String(minute).padStart(2,"0")} ${hour>=12?"PM":"AM"} ET`,
       time_sort:row.time_et+":00",
-      opponent_name:row.opponent_handle?"@"+row.opponent_handle:null,
+      opponent_name:row.opponent_handle?formatBattleHandles(row.opponent_handle):null,
       opponent_agency:row.opponent_network||null,
       diamond_range:row.diamond_average||null,
       lhs_manager:null as string|null,
